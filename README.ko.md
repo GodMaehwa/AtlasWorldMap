@@ -17,13 +17,21 @@ Path of Exile 2용 [GameHelper2](https://github.com/Gordin/GameHelper2) 플러�
 
 ## 필요 사항
 
-- Windows x64, .NET 10 SDK
-- GameHelper2 소스 코드 3.0.12 이상
+- Windows x64
+- GameHelper2 3.0.12 이상
 - 선택: 같은 `Plugins` 폴더에 설치된 [Atlas](https://github.com/yokkenUA/Atlas) 플러그인. 콘텐츠 아이콘과 번역된 지도 이름에 이 플러그인의 파일을 사용합니다. 없으면 콘텐츠는 점으로, 이름은 게임이 제공하는 그대로 표시됩니다.
 
 ## 설치
 
-GameHelper2 최상위 폴더에서 실행하세요.
+1. GameHelper에서 **설정 → 플러그인 → Add from GitHub**를 엽니다.
+2. `https://github.com/GodMaehwa/AtlasWorldMap`을 붙여넣고 **Add**를 누릅니다. 설치 방식을 물으면 **Use DLL**을 선택하세요.
+3. 설치를 확인한 뒤 플러그인 목록에서 **AtlasWorldMap**을 켭니다.
+
+이후 버전은 같은 화면의 **Check for updates**로 받을 수 있습니다. 설정과 모은 지도는 유지됩니다.
+
+### 소스에서 빌드
+
+GameHelper2 소스 코드와 .NET 10 SDK가 필요합니다. GameHelper2 최상위 폴더에서 실행하세요.
 
 ```powershell
 git clone https://github.com/GodMaehwa/AtlasWorldMap.git Plugins\AtlasWorldMap

@@ -17,13 +17,21 @@ The game loads the Atlas piece by piece as you pan, and the Atlas is too wide to
 
 ## Requirements
 
-- Windows x64 and the .NET 10 SDK
-- The GameHelper2 source code, 3.0.12 or later
+- Windows x64
+- GameHelper2 3.0.12 or later
 - Optional: the [Atlas](https://github.com/yokkenUA/Atlas) plugin, installed in the same `Plugins` folder. AtlasWorldMap uses its files for content icons and translated map names. Without it, contents are drawn as dots and names stay as the game provides them.
 
 ## Installation
 
-Run these commands from the GameHelper2 root folder.
+1. In GameHelper, open **Settings → Plugins → Add from GitHub**.
+2. Paste `https://github.com/GodMaehwa/AtlasWorldMap` and choose **Add**. If prompted, select **Use DLL**.
+3. Confirm the installation, then enable **AtlasWorldMap** in the plugin list.
+
+Use **Check for updates** in the same place to get later versions. Your settings and collected maps are kept.
+
+### Build from source
+
+This needs the GameHelper2 source code and the .NET 10 SDK. Run these commands from the GameHelper2 root folder.
 
 ```powershell
 git clone https://github.com/GodMaehwa/AtlasWorldMap.git Plugins\AtlasWorldMap
