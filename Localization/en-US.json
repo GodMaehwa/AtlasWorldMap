@@ -1,0 +1,23 @@
+{
+  "plugin.description": "Shows every Atlas map you have panned over in its own live window.",
+  "settings.help": "Records the positions of the maps on your Atlas and shows them in a window. The window is not an overlay and can be placed outside the game screen.",
+  "settings.names": "Map names",
+  "settings.contents": "Contents",
+  "settings.connections": "Connections",
+  "panel.collected": "Collected maps: {0:N0}",
+  "panel.clear": "Clear collected",
+  "settings.highlight": "Highlighted maps",
+  "settings.highlight_clear": "Clear",
+  "settings.highlight_hint": "Separate several names with commas",
+  "panel.highlight_none": "No highlight: every map gets its name and biome color.",
+  "panel.highlight": "Only these get a name and color: {0}",
+  "panel.clear_confirm": "Click again to delete",
+  "settings.fog": "Maps in the fog",
+  "settings.window": "Show window",
+  "panel.window_hint": "Wheel: zoom, drag: move, double click: follow the dot, right click: whole map",
+  "window.title": "Atlas map",
+  "window.empty": "No maps to show. Pan over the Atlas, or check the fog option.",
+  "settings.hide_completed_names": "Hide names of completed maps",
+  "settings.hops": "Show the number of maps on the way to a highlighted map",
+  "settings.hops_hint": "Shown after the name. (0): can be entered now, (3): 3 other maps come first, (?): no known way."
+}

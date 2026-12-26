@@ -1,0 +1,23 @@
+{
+  "plugin.description": "둘러본 아틀라스 전체 지도를 별도 창에 실시간으로 보여줍니다.",
+  "settings.help": "아틀라스 지도의 위치 데이터를 기록하여 창에 나타냅니다. 해당 창은 오버레이가 아니며 게임 화면 밖에 위치할 수 있습니다.",
+  "settings.names": "지도 이름",
+  "settings.contents": "콘텐츠",
+  "settings.connections": "연결선",
+  "panel.collected": "모은 지도: {0:N0}개",
+  "panel.clear": "모은 지도 비우기",
+  "settings.highlight": "강조할 지도",
+  "settings.highlight_clear": "지우기",
+  "settings.highlight_hint": "여러 개는 쉼표로 구분",
+  "panel.highlight_none": "강조 없음: 모든 지도에 이름과 지형 색을 표시합니다.",
+  "panel.highlight": "이 지도만 이름과 색을 표시: {0}",
+  "panel.clear_confirm": "한 번 더 누르면 삭제",
+  "settings.fog": "안개 속 지도",
+  "settings.window": "창 표시",
+  "panel.window_hint": "휠: 확대/축소, 드래그: 이동, 더블클릭: 현재 위치 따라가기, 우클릭: 전체 보기",
+  "window.title": "아틀라스 지도",
+  "window.empty": "표시할 지도가 없습니다. 아틀라스를 둘러보거나 안개 설정을 확인하세요.",
+  "settings.hide_completed_names": "완료한 지도 이름 숨기기",
+  "settings.hops": "강조할 지도까지 거쳐야 하는 맵 수 표시",
+  "settings.hops_hint": "이름 옆에 표시됩니다. (0): 지금 입장 가능, (3): 먼저 3개의 맵을 거쳐야 함, (?): 알려진 길 없음"
+}
