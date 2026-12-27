@@ -237,26 +237,29 @@ namespace AtlasWorldMap
 
                 var routes = this.lastGroupRoutes;
                 ImGui.TextUnformatted(this.PluginText.F("panel.my_groups_routes_count", "Found routes: {0}", routes.Length));
-                if (routes.Length > 0 &&
-                    ImGui.BeginChild("##myGroupRoutesList", new Vector2(0f, 180f), ImGuiChildFlags.Borders))
+                if (routes.Length > 0)
                 {
-                    for (int ri = 0; ri < routes.Length; ri++)
+                    if (ImGui.BeginChild("##myGroupRoutesList", new Vector2(0f, 180f), ImGuiChildFlags.Borders))
                     {
-                        var r = routes[ri];
-                        var col = new Vector4(r.Color.Red / 255f, r.Color.Green / 255f, r.Color.Blue / 255f, 1f);
-                        ImGui.TextColored(col, "●");
-                        ImGui.SameLine(0f, 6f);
-                        var rowText = string.IsNullOrEmpty(r.Reason)
-                            ? $"[{r.Hops}] {r.MapName} ({r.GroupName})"
-                            : $"[{r.Hops}] {r.MapName} — {r.Reason} ({r.GroupName})";
-                        if (ImGui.Selectable($"{rowText}##route_{ri}"))
+                        for (int ri = 0; ri < routes.Length; ri++)
                         {
-                            var focus = new Vector2(r.TargetGrid.X, r.TargetGrid.Y);
-                            this.Settings.ShowMapWindow = true;
-                            if (this.mapWindow != null) this.mapWindow.FocusOnGrid(focus);
-                            else this.pendingOpenFocusGrid = focus;
+                            var r = routes[ri];
+                            var col = new Vector4(r.Color.Red / 255f, r.Color.Green / 255f, r.Color.Blue / 255f, 1f);
+                            ImGui.TextColored(col, "●");
+                            ImGui.SameLine(0f, 6f);
+                            var rowText = string.IsNullOrEmpty(r.Reason)
+                                ? $"[{r.Hops}] {r.MapName} ({r.GroupName})"
+                                : $"[{r.Hops}] {r.MapName} — {r.Reason} ({r.GroupName})";
+                            if (ImGui.Selectable($"{rowText}##route_{ri}"))
+                            {
+                                var focus = new Vector2(r.TargetGrid.X, r.TargetGrid.Y);
+                                this.Settings.ShowMapWindow = true;
+                                if (this.mapWindow != null) this.mapWindow.FocusOnGrid(focus);
+                                else this.pendingOpenFocusGrid = focus;
+                            }
                         }
                     }
+
                     ImGui.EndChild();
                 }
             }
