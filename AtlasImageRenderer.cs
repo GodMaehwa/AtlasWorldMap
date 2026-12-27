@@ -6,8 +6,29 @@ namespace AtlasWorldMap
     using SkiaSharp;
 
     internal sealed record RenderOptions(
-        bool ShowNames, bool HideCompletedNames, bool ShowHops, bool ShowContents, bool ShowConnections, string NameLanguage, string AtlasPluginDirectory,
-        string[] Highlights);
+        bool ShowNames,
+        bool HideCompletedNames,
+        bool ShowHops,
+        bool ShowContents,
+        bool ShowConnections,
+        string NameLanguage,
+        string AtlasDirectory,
+        string[] Highlights,
+        bool ShowMyGroupRoutes,
+        bool MyGroupsIncludePresets,
+        int MyGroupsMaxPerRule,
+        IReadOnlyDictionary<string, bool> GroupOverrides,
+        IReadOnlyDictionary<string, bool> ItemOverrides);
+
+    internal sealed record GroupRoute(
+        string GroupName,
+        string Reason,
+        string MapName,
+        (int X, int Y) TargetGrid,
+        (int X, int Y)[] Path,
+        int Hops,
+        SKColor Color,
+        float Thickness);
 
     internal readonly record struct Viewport(Vector2 Origin, float Scale)
     {
@@ -19,7 +40,7 @@ namespace AtlasWorldMap
     internal sealed record AtlasScene(
         AtlasSnapshot Atlas, RenderOptions Options, Dictionary<(int X, int Y), Vector2> Positions, Vector2 Min, Vector2 Max,
         Dictionary<string, string> Names, int[] Matches, Dictionary<(int X, int Y), int>? Hops,
-        SKTypeface Typeface)
+        GroupRoute[] GroupRoutes, SKTypeface Typeface)
     {
         public bool Filtering => this.Options.Highlights.Length > 0;
     }
@@ -31,6 +52,7 @@ namespace AtlasWorldMap
 
         public static readonly SKColor Background = new(16, 18, 24);
         private static readonly SKColor Gold = new(255, 205, 80);
+        private static readonly SKColor RouteStartGreen = new(75, 230, 105);
         private static readonly SKColor Unknown = new(150, 150, 160);
 
         private static readonly SKColor Muted = new(98, 102, 114);
@@ -49,7 +71,8 @@ namespace AtlasWorldMap
             new(30, 90, 150), new(71, 150, 134), new(240, 97, 97),
         ];
 
-        public static AtlasScene BuildScene(AtlasSnapshot atlas, AtlasNode[] collected, RenderOptions options)
+        public static AtlasScene BuildScene(
+            AtlasSnapshot atlas, AtlasNode[] collected, RenderOptions options, AtlasGroupsConfig groups)
         {
             var positions = new Dictionary<(int X, int Y), Vector2>(atlas.Nodes.Length);
             var min = new Vector2(float.MaxValue);
@@ -72,12 +95,114 @@ namespace AtlasWorldMap
 
             var names = LoadNames(options);
             var matches = atlas.Nodes.Select(node => MatchHighlight(node, names, options.Highlights)).ToArray();
-            var typeface = PickTypeface(string.Concat(atlas.Nodes.Select(node => NameOf(node, names))));
-            return new AtlasScene(atlas, options, positions, min, max, names, matches,
-                options.ShowHops && options.Highlights.Length > 0 ? CountHops(collected, atlas.Edges) : null, typeface);
+
+            var needTree = (options.ShowHops && options.Highlights.Length > 0) || options.ShowMyGroupRoutes;
+            Dictionary<(int X, int Y), int>? hops = null;
+            var groupRoutes = Array.Empty<GroupRoute>();
+            if (needTree)
+            {
+                var (treeHops, cameFrom, accessible) = BuildRouteTree(collected, atlas.Edges);
+                if (options.ShowHops && options.Highlights.Length > 0)
+                    hops = treeHops;
+
+                if (options.ShowMyGroupRoutes)
+                {
+                    groups.EnsureLoaded(options.AtlasDirectory);
+                    var nodeCandidates = new List<(AtlasNode Node, (int X, int Y)[] Path, int Hops, string MapName, List<GroupRouteMatch> Matches)>();
+                    foreach (var node in atlas.Nodes)
+                    {
+                        if (node.State == AtlasMapNodeState.CompletedBase || node.IsFailed)
+                            continue;
+                        var matchesForNode = groups.GetMatchingRules(
+                            node,
+                            options.MyGroupsIncludePresets,
+                            options.GroupOverrides,
+                            options.ItemOverrides,
+                            options.NameLanguage);
+                        if (matchesForNode.Count == 0)
+                            continue;
+                        var path = BuildPath((node.X, node.Y), cameFrom, accessible);
+                        if (path == null || path.Length == 0)
+                            continue;
+                        int routeHops = path.Length - 1;
+                        var hopFiltered = new List<GroupRouteMatch>(matchesForNode.Count);
+                        foreach (var m in matchesForNode)
+                        {
+                            if (m.MaxHops <= 0 || routeHops <= m.MaxHops)
+                                hopFiltered.Add(m);
+                        }
+                        if (hopFiltered.Count == 0)
+                            continue;
+
+                        nodeCandidates.Add((node, path, routeHops, NameOf(node, names), hopFiltered));
+                    }
+
+                    nodeCandidates.Sort((a, b) =>
+                    {
+                        int c = a.Hops.CompareTo(b.Hops);
+                        if (c != 0) return c;
+                        c = string.Compare(a.Matches[0].GroupName, b.Matches[0].GroupName, StringComparison.OrdinalIgnoreCase);
+                        if (c != 0) return c;
+                        c = string.Compare(a.Matches[0].Reason, b.Matches[0].Reason, StringComparison.OrdinalIgnoreCase);
+                        return c != 0 ? c : string.Compare(a.MapName, b.MapName, StringComparison.OrdinalIgnoreCase);
+                    });
+
+                    var found = new List<GroupRoute>(nodeCandidates.Count);
+                    var counts = new Dictionary<(string Group, string ItemKey), int>();
+                    foreach (var candidate in nodeCandidates)
+                    {
+                        GroupRouteMatch? selected = null;
+                        foreach (var m in candidate.Matches)
+                        {
+                            if (options.MyGroupsMaxPerRule > 0)
+                            {
+                                var ruleKey = (m.GroupName, m.ItemKey);
+                                int count = counts.GetValueOrDefault(ruleKey);
+                                if (count >= options.MyGroupsMaxPerRule)
+                                    continue;
+                                counts[ruleKey] = count + 1;
+                            }
+                            selected = m;
+                            break;
+                        }
+                        if (selected == null)
+                            continue;
+
+                        found.Add(new GroupRoute(
+                            selected.GroupName,
+                            selected.Reason,
+                            candidate.MapName,
+                            (candidate.Node.X, candidate.Node.Y),
+                            candidate.Path,
+                            candidate.Hops,
+                            selected.Color,
+                            selected.Thickness));
+                    }
+
+                    found.Sort((a, b) =>
+                    {
+                        int c = a.Hops.CompareTo(b.Hops);
+                        if (c != 0) return c;
+                        c = string.Compare(a.GroupName, b.GroupName, StringComparison.OrdinalIgnoreCase);
+                        if (c != 0) return c;
+                        c = string.Compare(a.Reason, b.Reason, StringComparison.OrdinalIgnoreCase);
+                        return c != 0 ? c : string.Compare(a.MapName, b.MapName, StringComparison.OrdinalIgnoreCase);
+                    });
+
+                    groupRoutes = found.ToArray();
+                }
+            }
+
+            var typefaceText = string.Concat(atlas.Nodes.Select(node => NameOf(node, names)))
+                + string.Concat(groupRoutes.Select(r => r.Reason));
+            var typeface = PickTypeface(typefaceText);
+            return new AtlasScene(atlas, options, positions, min, max, names, matches, hops, groupRoutes, typeface);
         }
 
-        private static Dictionary<(int X, int Y), int> CountHops(AtlasNode[] nodes, Edge[] edges)
+        private static (
+            Dictionary<(int X, int Y), int> Hops,
+            Dictionary<(int X, int Y), (int X, int Y)> CameFrom,
+            HashSet<(int X, int Y)> Accessible) BuildRouteTree(AtlasNode[] nodes, Edge[] edges)
         {
             var neighbors = new Dictionary<(int X, int Y), List<(int X, int Y)>>();
             void Connect((int X, int Y) from, (int X, int Y) to)
@@ -93,22 +218,70 @@ namespace AtlasWorldMap
             }
 
             var hops = new Dictionary<(int X, int Y), int>();
-            var completed = new HashSet<(int X, int Y)>();
+            var cameFrom = new Dictionary<(int X, int Y), (int X, int Y)>();
+            var accessible = new HashSet<(int X, int Y)>();
+            var blocked = new HashSet<(int X, int Y)>();
+            var noTransit = new HashSet<(int X, int Y)>();
             var queue = new Queue<(int X, int Y)>();
+
             foreach (var node in nodes)
             {
-                if (node.State == AtlasMapNodeState.CompletedBase) completed.Add((node.X, node.Y));
-                else if (node.State == AtlasMapNodeState.AccessibleNow && hops.TryAdd((node.X, node.Y), 0)) queue.Enqueue((node.X, node.Y));
+                var pt = (node.X, node.Y);
+                if (node.IsFailed)
+                {
+                    blocked.Add(pt);
+                    continue;
+                }
+                if (node.NoTransit)
+                    noTransit.Add(pt);
+                if (node.State == AtlasMapNodeState.AccessibleNow && !node.NoTransit && hops.TryAdd(pt, 0))
+                {
+                    accessible.Add(pt);
+                    queue.Enqueue(pt);
+                }
             }
 
             while (queue.TryDequeue(out var current))
             {
                 if (!neighbors.TryGetValue(current, out var list)) continue;
                 foreach (var next in list)
-                    if (!completed.Contains(next) && hops.TryAdd(next, hops[current] + 1)) queue.Enqueue(next);
+                {
+                    if (blocked.Contains(next) || !hops.TryAdd(next, hops[current] + 1))
+                        continue;
+                    cameFrom[next] = current;
+                    if (!noTransit.Contains(next))
+                        queue.Enqueue(next);
+                }
             }
 
-            return hops;
+            return (hops, cameFrom, accessible);
+        }
+
+        private static (int X, int Y)[]? BuildPath(
+            (int X, int Y) target,
+            Dictionary<(int X, int Y), (int X, int Y)> cameFrom,
+            HashSet<(int X, int Y)> accessible)
+        {
+            if (accessible.Contains(target))
+                return [target];
+            if (!cameFrom.ContainsKey(target))
+                return null;
+
+            var reversed = new List<(int X, int Y)>(16) { target };
+            var cur = target;
+            for (int guard = 0; guard < 512; guard++)
+            {
+                if (!cameFrom.TryGetValue(cur, out var prev))
+                    return null;
+                reversed.Add(prev);
+                if (accessible.Contains(prev))
+                {
+                    reversed.Reverse();
+                    return reversed.ToArray();
+                }
+                cur = prev;
+            }
+            return null;
         }
 
         public static void DrawMap(
@@ -140,6 +313,10 @@ namespace AtlasWorldMap
                 }
             }
 
+            var routeByTarget = new Dictionary<(int X, int Y), GroupRoute>(scene.GroupRoutes.Length);
+            foreach (var route in scene.GroupRoutes)
+                routeByTarget.TryAdd(route.TargetGrid, route);
+
             using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
             using var ring = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke };
             var centers = new Vector2[nodes.Length];
@@ -147,45 +324,126 @@ namespace AtlasWorldMap
             {
                 var node = nodes[i];
                 centers[i] = view.ToImage(scene.Positions[(node.X, node.Y)]);
-                if (matches[i] >= 0 || !visible.Contains(centers[i].X, centers[i].Y)) continue;
+                if (matches[i] >= 0 || routeByTarget.ContainsKey((node.X, node.Y)) || !visible.Contains(centers[i].X, centers[i].Y)) continue;
                 DrawNode(canvas, node.State, filtering ? Muted : BiomeColor(node.Biome), centers[i], NodeRadius(node, scale),
                     filtering ? MutedRing : Gold, false, fill, ring);
+            }
+
+            if (scene.GroupRoutes.Length > 0)
+            {
+                using var routeLine = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+                using var routeOutline = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round, Color = new SKColor(8, 10, 14, 210) };
+                foreach (var route in scene.GroupRoutes)
+                {
+                    if (route.Path.Length >= 2)
+                    {
+                        float stroke = Math.Clamp(scale * 0.14f * MathF.Sqrt(Math.Max(1f, route.Thickness)), 1.6f, 8f);
+                        routeOutline.StrokeWidth = stroke + 2f;
+                        routeLine.StrokeWidth = stroke;
+                        routeLine.Color = route.Color.WithAlpha(225);
+                        for (int p = 0; p + 1 < route.Path.Length; p++)
+                        {
+                            if (!scene.Positions.TryGetValue(route.Path[p], out var gp0) ||
+                                !scene.Positions.TryGetValue(route.Path[p + 1], out var gp1))
+                                continue;
+                            var s0 = view.ToImage(gp0);
+                            var s1 = view.ToImage(gp1);
+                            if (Math.Max(s0.X, s1.X) < visible.Left || Math.Min(s0.X, s1.X) > visible.Right ||
+                                Math.Max(s0.Y, s1.Y) < visible.Top || Math.Min(s0.Y, s1.Y) > visible.Bottom)
+                                continue;
+                            canvas.DrawLine(s0.X, s0.Y, s1.X, s1.Y, routeOutline);
+                            canvas.DrawLine(s0.X, s0.Y, s1.X, s1.Y, routeLine);
+                        }
+                    }
+
+                    if (scene.Positions.TryGetValue(route.Path[0], out var startGridPos))
+                    {
+                        var sp = view.ToImage(startGridPos);
+                        if (visible.Contains(sp.X, sp.Y))
+                        {
+                            float dotR = Math.Clamp(scale * 0.22f, 3.2f, 7f);
+                            fill.Color = RouteStartGreen;
+                            canvas.DrawCircle(sp.X, sp.Y, dotR, fill);
+                            ring.Color = new SKColor(8, 10, 14);
+                            ring.StrokeWidth = Math.Max(1.2f, dotR * 0.35f);
+                            canvas.DrawCircle(sp.X, sp.Y, dotR, ring);
+                        }
+                    }
+                }
             }
 
             var highlightRadius = Math.Max(8f, scale * 0.8f);
             for (var i = 0; i < nodes.Length; i++)
             {
                 if (matches[i] < 0 || nodes[i].State == AtlasMapNodeState.CompletedBase ||
+                    routeByTarget.ContainsKey((nodes[i].X, nodes[i].Y)) ||
                     !visible.Contains(centers[i].X, centers[i].Y)) continue;
                 DrawNode(canvas, nodes[i].State, HighlightColor(matches[i]), centers[i], highlightRadius, SKColors.White, true, fill, ring);
             }
 
-            if (!showNames && !showContents) return;
+            for (var i = 0; i < nodes.Length; i++)
+            {
+                if (!routeByTarget.TryGetValue((nodes[i].X, nodes[i].Y), out var route) ||
+                    !visible.Contains(centers[i].X, centers[i].Y))
+                    continue;
+                float routeRadius = NodeRadius(nodes[i], scale) * 1.1f;
+                DrawNode(canvas, nodes[i].State, route.Color, centers[i], routeRadius, SKColors.White, true, fill, ring);
+                if (routeRadius >= 2f)
+                {
+                    ring.Color = route.Color;
+                    ring.StrokeWidth = Math.Clamp(routeRadius * 0.2f, 1f, 2.5f);
+                    canvas.DrawCircle(centers[i].X, centers[i].Y, routeRadius * 1.18f, ring);
+                }
+            }
+
+            if (!showNames && !showContents && routeByTarget.Count == 0) return;
             using var nameFont = new SKFont(scene.Typeface, nameSize);
             using var outline = new SKPaint
             {
                 IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(2f, nameSize * 0.25f),
                 StrokeJoin = SKStrokeJoin.Round, Color = new SKColor(8, 9, 12, 230),
             };
+            float routeFontSize = Math.Max(nameSize, 12f);
+            using var routeFont = new SKFont(scene.Typeface, routeFontSize);
+            using var routeTextOutline = new SKPaint
+            {
+                IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(2.2f, routeFontSize * 0.25f),
+                StrokeJoin = SKStrokeJoin.Round, Color = new SKColor(8, 9, 12, 235),
+            };
             for (var i = 0; i < nodes.Length; i++)
             {
-                if ((filtering && matches[i] < 0) || !visible.Contains(centers[i].X, centers[i].Y)) continue;
+                if (!visible.Contains(centers[i].X, centers[i].Y)) continue;
                 var node = nodes[i];
-                if (filtering && node.State == AtlasMapNodeState.CompletedBase) continue;
                 var center = centers[i];
-                var radius = filtering ? highlightRadius : NodeRadius(node, scale);
-                if (showContents)
-                    DrawContents(canvas, node, center, radius, scale, scene.Options.AtlasPluginDirectory, icons, fill);
+                bool isRouteTarget = routeByTarget.TryGetValue((node.X, node.Y), out var targetRoute);
+
+                if (!isRouteTarget && filtering && matches[i] < 0) continue;
+                if (!isRouteTarget && filtering && node.State == AtlasMapNodeState.CompletedBase) continue;
+
+                var radius = isRouteTarget ? NodeRadius(node, scale) * 1.1f : filtering ? highlightRadius : NodeRadius(node, scale);
+                if (showContents && (isRouteTarget || !filtering || matches[i] >= 0))
+                    DrawContents(canvas, node, center, radius, scale, scene.Options.AtlasDirectory, icons, fill);
+
+                if (isRouteTarget && targetRoute != null)
+                {
+                    var y = center.Y + radius + routeFontSize;
+                    DrawOutlined(canvas, $"{targetRoute.MapName} ({targetRoute.Hops})", center.X, y, routeFont, routeTextOutline, fill, targetRoute.Color);
+                    if (!string.IsNullOrEmpty(targetRoute.Reason))
+                        DrawOutlined(canvas, targetRoute.Reason, center.X, y + (routeFontSize * 1.15f), routeFont, routeTextOutline, fill, targetRoute.Color);
+                    if (node.Reward.Length > 0)
+                        DrawOutlined(canvas, node.Reward, center.X, y + (routeFontSize * (string.IsNullOrEmpty(targetRoute.Reason) ? 1.15f : 2.3f)), routeFont, routeTextOutline, fill, Gold);
+                    continue;
+                }
 
                 var completed = node.State == AtlasMapNodeState.CompletedBase;
                 if (!showNames || (completed && scene.Options.HideCompletedNames)) continue;
-                var y = center.Y + radius + nameSize;
+                var ny = center.Y + radius + nameSize;
                 var name = NameOf(node, scene.Names);
                 if (scene.Hops != null) name += scene.Hops.TryGetValue((node.X, node.Y), out var hops) ? $" ({hops})" : " (?)";
-                DrawOutlined(canvas, name, center.X, y, nameFont, outline, fill,
+                DrawOutlined(canvas, name, center.X, ny, nameFont, outline, fill,
                     filtering ? HighlightColor(matches[i]) : node.Special ? Gold : completed ? new SKColor(150, 152, 160) : SKColors.White);
                 if (node.Reward.Length > 0)
-                    DrawOutlined(canvas, node.Reward, center.X, y + (nameSize * 1.15f), nameFont, outline, fill, Gold);
+                    DrawOutlined(canvas, node.Reward, center.X, ny + (nameSize * 1.15f), nameFont, outline, fill, Gold);
             }
         }
 
@@ -283,7 +541,7 @@ namespace AtlasWorldMap
             if (options.NameLanguage == "english") return result;
             try
             {
-                var path = Path.Join(options.AtlasPluginDirectory, "json", "maps.json");
+                var path = Path.Join(options.AtlasDirectory, "json", "maps.json");
                 if (!File.Exists(path)) return result;
                 foreach (var map in JObject.Parse(File.ReadAllText(path)).Properties())
                 {

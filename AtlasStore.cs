@@ -5,7 +5,8 @@ namespace AtlasWorldMap
 
     internal static class AtlasStore
     {
-        private const int Version = 1;
+        private const int CurrentVersion = 2;
+        private const int MinSupportedVersion = 1;
 
         public static string PathFor(string pluginDirectory, string character)
         {
@@ -15,7 +16,7 @@ namespace AtlasWorldMap
 
         public static void Save(string path, SavedAtlas atlas)
         {
-            var file = new FileData { Version = Version, Nodes = atlas.Nodes };
+            var file = new FileData { Version = CurrentVersion, Nodes = atlas.Nodes };
             if (atlas.Orientation is { } o) file.Orientation = [o.X.X, o.X.Y, o.Y.X, o.Y.Y];
             file.Edges = new int[atlas.Edges.Length * 4];
             for (var i = 0; i < atlas.Edges.Length; i++)
@@ -37,7 +38,8 @@ namespace AtlasWorldMap
         {
             if (!File.Exists(path)) return null;
             var file = JsonConvert.DeserializeObject<FileData>(File.ReadAllText(path));
-            if (file is not { Version: Version, Nodes: not null, Edges: not null } ||
+            if (file is not { Nodes: not null, Edges: not null } ||
+                file.Version < MinSupportedVersion || file.Version > CurrentVersion ||
                 Array.Exists(file.Nodes, node => node is not { MapId: not null, DisplayName: not null, Reward: not null, Badges: not null }))
                 throw new InvalidDataException("The saved Atlas file is not valid.");
 
