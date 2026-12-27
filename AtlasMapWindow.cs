@@ -606,11 +606,9 @@ namespace AtlasWorldMap
             this.hudBounds = panelRect;
             float radius = 6f * dpi;
 
-            // Background card
             fill.Color = new SKColor(18, 20, 28, 224);
             canvas.DrawRoundRect(panelRect, radius, radius, fill);
 
-            // Header bar (clipped to top corners)
             var headerRect = new SKRect(panelRect.Left, panelRect.Top, panelRect.Right, panelRect.Top + headerH);
             canvas.Save();
             using (var panelClip = new SKPath())
