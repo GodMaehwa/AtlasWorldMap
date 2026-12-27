@@ -19,5 +19,16 @@
   "window.empty": "No maps to show. Pan over the Atlas, or check the fog option.",
   "settings.hide_completed_names": "Hide names of completed maps",
   "settings.hops": "Show the number of maps on the way to a highlighted map",
-  "settings.hops_hint": "Shown after the name. (0): can be entered now, (3): 3 other maps come first, (?): no known way."
+  "settings.hops_hint": "Shown after the name. (0): can be entered now, (3): 3 other maps come first, (?): no known way.",
+  "settings.my_groups_routes": "Show My groups routes (from Atlas)",
+  "settings.my_groups_presets": "Include built-in presets",
+  "settings.my_groups_max_per_rule": "Max routes per rule (0 = all)",
+  "settings.my_groups_filter": "Groups from Atlas:",
+  "settings.my_groups_empty": "No matching My groups found in Atlas settings.",
+  "panel.my_groups_routes_count": "Found routes: {0}",
+  "panel.unverified_nodes": "Unverified maps (pan Atlas to refresh): {0:N0}",
+  "window.my_groups.title": "My groups",
+  "window.my_groups.routes": "Routes",
+  "window.my_groups.empty": "No My groups in Atlas settings.",
+  "window.my_groups.disabled": "Routes hidden"
 }

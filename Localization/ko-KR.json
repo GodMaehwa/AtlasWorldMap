@@ -19,5 +19,16 @@
   "window.empty": "표시할 지도가 없습니다. 아틀라스를 둘러보거나 안개 설정을 확인하세요.",
   "settings.hide_completed_names": "완료한 지도 이름 숨기기",
   "settings.hops": "강조할 지도까지 거쳐야 하는 맵 수 표시",
-  "settings.hops_hint": "이름 옆에 표시됩니다. (0): 지금 입장 가능, (3): 먼저 3개의 맵을 거쳐야 함, (?): 알려진 길 없음"
+  "settings.hops_hint": "이름 옆에 표시됩니다. (0): 지금 입장 가능, (3): 먼저 3개의 맵을 거쳐야 함, (?): 알려진 길 없음",
+  "settings.my_groups_routes": "My groups 경로 표시 (Atlas)",
+  "settings.my_groups_presets": "기본 프리셋 포함",
+  "settings.my_groups_max_per_rule": "규칙당 최대 경로 수 (0 = 전체)",
+  "settings.my_groups_filter": "Atlas 그룹:",
+  "settings.my_groups_empty": "Atlas 설정에서 일치하는 My groups를 찾지 못했습니다.",
+  "panel.my_groups_routes_count": "찾은 경로: {0}",
+  "panel.unverified_nodes": "미확인 지도 (아틀라스 이동 시 갱신): {0:N0}",
+  "window.my_groups.title": "내 그룹",
+  "window.my_groups.routes": "경로",
+  "window.my_groups.empty": "Atlas 설정에 My groups가 없습니다.",
+  "window.my_groups.disabled": "경로 숨김"
 }
