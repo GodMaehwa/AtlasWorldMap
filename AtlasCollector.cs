@@ -139,6 +139,7 @@ namespace AtlasWorldMap
                 }
 
                 this.nodes.TryGetValue(key, out var known);
+                var wasRevealed = known != null && (known.Fog == false || known.State != AtlasMapNodeState.None);
                 if (known != null && known.MapId != node.MapId) known = null;
 
                 var state = node.State;
@@ -159,7 +160,7 @@ namespace AtlasWorldMap
                      string.Equals(node.MapId, "RitualLeagueBoss", StringComparison.OrdinalIgnoreCase));
 
                 var liveFog = ReadFog(node);
-                var fog = liveFog ?? known?.Fog;
+                bool? fog = wasRevealed || node.State != AtlasMapNodeState.None ? false : liveFog ?? known?.Fog;
                 bool isRendered = liveFog == false;
                 bool special = node.Type == "unique" || node.PlayerHideout != null || node.Tags.Count > 0;
 
@@ -266,7 +267,9 @@ namespace AtlasWorldMap
         }
 
         private static bool? ReadFog(AtlasMapNode node) =>
-            Core.Process.TryRead<UiElementBaseOffset>(node.Address, out var element) && element.Self == node.Address
+            Core.Process.TryRead<UiElementBaseOffset>(node.Address, out var element) && element.Self == node.Address &&
+            Core.Process.TryRead<AtlasNodeOffsets>(node.Address, out var current) &&
+            current.GridPosition.X == node.GridPosition.X && current.GridPosition.Y == node.GridPosition.Y
                 ? !UiElementBaseFuncs.IsVisibleChecker(element.Flags)
                 : null;
 
